@@ -202,7 +202,7 @@ jobs:
               arch=('x86_64')
               url='https://github.com/fiftydinar/maverick'
               license=('MIT')
-              makedepends=('cargo' 'clang' 'rust')
+              makedepends=('cargo' 'clang' 'licenses' 'rust')
               options=('!debug')
 
               build() {
@@ -217,7 +217,7 @@ jobs:
                 install -Dm644 "$startdir/examples/config.toml" "$pkgdir/usr/share/doc/maverick/config.toml"
                 install -dm755 "$pkgdir/usr/share/maverick/themes"
                 cp -a "$startdir/themes/maverick" "$pkgdir/usr/share/maverick/themes/"
-                install -Dm644 "$startdir/LICENSE" "$pkgdir/usr/share/licenses/maverick/LICENSE"
+                install -Dm644 /usr/share/licenses/common/MIT "$pkgdir/usr/share/licenses/maverick/LICENSE"
               }
 
               package_maverick-login() {
@@ -227,21 +227,21 @@ jobs:
                 install -Dm755 "$startdir/maverick-login/packaging/greetd/maverick-session" "$pkgdir/usr/bin/maverick-session"
                 install -Dm644 "$startdir/maverick-login/packaging/xsessions/maverick.desktop" "$pkgdir/usr/share/xsessions/maverick.desktop"
                 install -Dm644 "$startdir/maverick-login/packaging/greetd/config.toml" "$pkgdir/etc/greetd/config.toml"
-                install -Dm644 "$startdir/LICENSE" "$pkgdir/usr/share/licenses/maverick-login/LICENSE"
+                install -Dm644 /usr/share/licenses/common/MIT "$pkgdir/usr/share/licenses/maverick-login/LICENSE"
               }
 
               package_maverick-lockscreen() {
                 depends=('fontconfig' 'freetype2' 'maverick' 'pam')
                 install -Dm755 "$srcdir/target/release/maverick-lockscreen" "$pkgdir/usr/bin/maverick-lockscreen"
                 install -Dm644 "$startdir/maverick-lockscreen/packaging/pam.d/maverick-lockscreen" "$pkgdir/etc/pam.d/maverick-lockscreen"
-                install -Dm644 "$startdir/LICENSE" "$pkgdir/usr/share/licenses/maverick-lockscreen/LICENSE"
+                install -Dm644 /usr/share/licenses/common/MIT "$pkgdir/usr/share/licenses/maverick-lockscreen/LICENSE"
               }
 
               package_maverick-power-management() {
                 depends=('maverick-lockscreen' 'systemd')
                 install -Dm755 "$srcdir/target/release/maverick-power-management" "$pkgdir/usr/bin/maverick-power-management"
                 install -Dm644 "$startdir/examples/power.toml" "$pkgdir/usr/share/doc/maverick-power-management/power.toml"
-                install -Dm644 "$startdir/LICENSE" "$pkgdir/usr/share/licenses/maverick-power-management/LICENSE"
+                install -Dm644 /usr/share/licenses/common/MIT "$pkgdir/usr/share/licenses/maverick-power-management/LICENSE"
               }
               PKGBUILD
 
