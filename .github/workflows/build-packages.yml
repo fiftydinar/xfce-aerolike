@@ -185,12 +185,6 @@ jobs:
             enabled: true
             repo: https://github.com/fiftydinar/xfce-aero-lang-changer.git
 
-          # Maverick OS consumes these artifacts from the same package release.
-          # Keep them out of the XFCE image at install time (see its recipe).
-          - name: yserver
-            enabled: true
-            repo: https://aur.archlinux.org/yserver-git.git
-
           # Build the WM, greeter, lock screen and power manager together from
           # their workspace so all four split packages use one source revision
           # and one Rust build. The PKGBUILD is generated here because upstream

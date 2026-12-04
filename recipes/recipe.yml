@@ -203,7 +203,7 @@ modules:
         done
         ((${#XFCE_PKGS[@]} > 0)) || { echo "ERROR: no XFCE packages found in release archive"; exit 1; }
         pacman -U --noconfirm --ask 4 "${XFCE_PKGS[@]}"
-        for pkg in maverick maverick-login maverick-lockscreen maverick-power-management yserver-git; do
+        for pkg in maverick maverick-login maverick-lockscreen maverick-power-management yserver; do
             if pacman -Q "$pkg" >/dev/null 2>&1; then
                 echo "ERROR: $pkg must not be installed in the XFCE image"
                 exit 1
