@@ -202,7 +202,7 @@ jobs:
               arch=('x86_64')
               url='https://github.com/fiftydinar/maverick'
               license=('MIT')
-              makedepends=('cargo' 'rust')
+              makedepends=('cargo' 'clang' 'rust')
               options=('!debug')
 
               build() {
