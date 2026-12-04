@@ -185,6 +185,72 @@ jobs:
             enabled: true
             repo: https://github.com/fiftydinar/xfce-aero-lang-changer.git
 
+          # Maverick OS consumes these artifacts from the same package release.
+          # Keep them out of the XFCE image at install time (see its recipe).
+          - name: yserver
+            enabled: true
+            repo: https://aur.archlinux.org/yserver-git.git
+
+          # Build the WM, greeter, lock screen and power manager together from
+          # their workspace so all four split packages use one source revision
+          # and one Rust build. The PKGBUILD is generated here because upstream
+          # is a Cargo workspace rather than an Arch packaging repository.
+          - name: maverick
+            enabled: true
+            repo: https://github.com/fiftydinar/maverick.git
+            prepare: |
+              cat > PKGBUILD <<'PKGBUILD'
+              pkgbase=maverick
+              pkgname=('maverick' 'maverick-login' 'maverick-lockscreen' 'maverick-power-management')
+              pkgver=$(sed -n 's/^version = "\([^"]*\)"/\1/p' Cargo.toml | head -n1)
+              pkgrel=1
+              pkgdesc='X11 desktop components from the Maverick workspace'
+              arch=('x86_64')
+              url='https://github.com/fiftydinar/maverick'
+              license=('MIT')
+              makedepends=('cargo' 'rust')
+              options=('!debug')
+
+              build() {
+                cd "$startdir"
+                export CARGO_TARGET_DIR="$srcdir/target"
+                cargo build --release --locked --workspace
+              }
+
+              package_maverick() {
+                depends=('fontconfig' 'freetype2')
+                install -Dm755 "$srcdir/target/release/maverick" "$pkgdir/usr/bin/maverick"
+                install -Dm644 "$startdir/examples/config.toml" "$pkgdir/usr/share/doc/maverick/config.toml"
+                install -dm755 "$pkgdir/usr/share/maverick/themes"
+                cp -a "$startdir/themes/maverick" "$pkgdir/usr/share/maverick/themes/"
+                install -Dm644 "$startdir/LICENSE" "$pkgdir/usr/share/licenses/maverick/LICENSE"
+              }
+
+              package_maverick-login() {
+                depends=('fontconfig' 'freetype2' 'greetd' 'maverick' 'yserver')
+                install -Dm755 "$srcdir/target/release/maverick-login" "$pkgdir/usr/bin/maverick-login"
+                install -Dm755 "$startdir/maverick-login/packaging/greetd/maverick-login-greeter" "$pkgdir/usr/bin/maverick-login-greeter"
+                install -Dm755 "$startdir/maverick-login/packaging/greetd/maverick-session" "$pkgdir/usr/bin/maverick-session"
+                install -Dm644 "$startdir/maverick-login/packaging/xsessions/maverick.desktop" "$pkgdir/usr/share/xsessions/maverick.desktop"
+                install -Dm644 "$startdir/maverick-login/packaging/greetd/config.toml" "$pkgdir/etc/greetd/config.toml"
+                install -Dm644 "$startdir/LICENSE" "$pkgdir/usr/share/licenses/maverick-login/LICENSE"
+              }
+
+              package_maverick-lockscreen() {
+                depends=('fontconfig' 'freetype2' 'maverick' 'pam')
+                install -Dm755 "$srcdir/target/release/maverick-lockscreen" "$pkgdir/usr/bin/maverick-lockscreen"
+                install -Dm644 "$startdir/maverick-lockscreen/packaging/pam.d/maverick-lockscreen" "$pkgdir/etc/pam.d/maverick-lockscreen"
+                install -Dm644 "$startdir/LICENSE" "$pkgdir/usr/share/licenses/maverick-lockscreen/LICENSE"
+              }
+
+              package_maverick-power-management() {
+                depends=('maverick-lockscreen' 'systemd')
+                install -Dm755 "$srcdir/target/release/maverick-power-management" "$pkgdir/usr/bin/maverick-power-management"
+                install -Dm644 "$startdir/examples/power.toml" "$pkgdir/usr/share/doc/maverick-power-management/power.toml"
+                install -Dm644 "$startdir/LICENSE" "$pkgdir/usr/share/licenses/maverick-power-management/LICENSE"
+              }
+              PKGBUILD
+
           - name: gtk2
             enabled: true
             repo: https://aur.archlinux.org/gtk2.git

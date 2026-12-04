@@ -192,7 +192,23 @@ modules:
             echo "WARNING: the package tarball is missing xorg-server-phoenix and/or"
             echo "         xf86-input-libinput-phoenix; keeping Arch's xorg-server + driver"
         fi
-        pacman -U --noconfirm --ask 4 /tmp/packages/*.pkg.tar.zst
+        # The archive is also the package source for maverick-os. Do not pull
+        # Maverick or its yserver into this XFCE image.
+        XFCE_PKGS=()
+        for pkg in /tmp/packages/*.pkg.tar.zst; do
+            case "$(basename "$pkg")" in
+                maverick-*.pkg.tar.zst|yserver-*.pkg.tar.zst) continue ;;
+            esac
+            XFCE_PKGS+=("$pkg")
+        done
+        ((${#XFCE_PKGS[@]} > 0)) || { echo "ERROR: no XFCE packages found in release archive"; exit 1; }
+        pacman -U --noconfirm --ask 4 "${XFCE_PKGS[@]}"
+        for pkg in maverick maverick-login maverick-lockscreen maverick-power-management yserver-git; do
+            if pacman -Q "$pkg" >/dev/null 2>&1; then
+                echo "ERROR: $pkg must not be installed in the XFCE image"
+                exit 1
+            fi
+        done
         # Assert the end state matches what was intended. A mismatch here means
         # the image boots the wrong X server, or no input driver at all, which is
         # not obvious until someone looks at a session.
