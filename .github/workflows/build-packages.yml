@@ -408,6 +408,13 @@ jobs:
                 echo "ERROR: ynest still referenced in PKGBUILD"
                 exit 1
               fi
+              # The AUR package() installs only the binary, but upstream's
+              # just install also ships starty and the X11 socket tmpfiles
+              # rule. Both are needed by the login and session wrappers.
+              sed -i '/release\/yserver"/a\    install -Dm755 starty "$pkgdir/usr/bin/starty"' PKGBUILD
+              sed -i '/release\/yserver"/a\    install -Dm644 examples/yserver.tmpfiles "$pkgdir/usr/lib/tmpfiles.d/yserver.conf"' PKGBUILD
+              grep -q 'usr/bin/starty' PKGBUILD
+              grep -q 'yserver.tmpfiles' PKGBUILD
 
           - name: oomd-git
             enabled: true
