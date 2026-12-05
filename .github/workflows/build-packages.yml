@@ -396,6 +396,11 @@ jobs:
           - name: yserver-git
             enabled: true
             repo: https://aur.archlinux.org/yserver-git.git
+            prepare: |
+              # The AUR PKGBUILD does not declare libgbm even though the
+              # binary links it; make it a build dependency.
+              sed -i "s/^makedepends=(/makedepends=('libgbm' /" PKGBUILD
+              grep -q "'libgbm'" PKGBUILD
 
           - name: oomd-git
             enabled: true
