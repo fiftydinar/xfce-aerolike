@@ -393,9 +393,9 @@ jobs:
           # Built for maverick-os, not installed into this XFCE image. The
           # package release is the distribution channel: Maverick OS downloads
           # the tarball and installs yserver itself.
-          - name: yserver
+          - name: yserver-git
             enabled: true
-            repo: https://aur.archlinux.org/yserver.git
+            repo: https://aur.archlinux.org/yserver-git.git
 
           - name: oomd-git
             enabled: true
