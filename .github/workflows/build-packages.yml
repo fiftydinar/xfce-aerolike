@@ -397,10 +397,10 @@ jobs:
             enabled: true
             repo: https://aur.archlinux.org/yserver-git.git
             prepare: |
-              # The AUR PKGBUILD does not declare libgbm even though the
-              # binary links it; make it a build dependency.
-              sed -i "s/^makedepends=(/makedepends=('libgbm' /" PKGBUILD
-              grep -q "'libgbm'" PKGBUILD
+              # The AUR PKGBUILD does not declare mesa even though the binary
+              # links libgbm; add it as a build dependency.
+              sed -i "s/^makedepends=(/makedepends=('mesa' /" PKGBUILD
+              grep -q "'mesa'" PKGBUILD
 
           - name: oomd-git
             enabled: true
