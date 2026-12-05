@@ -401,6 +401,13 @@ jobs:
               # links libgbm; add it as a build dependency.
               sed -i "s/^makedepends=(/makedepends=('mesa' /" PKGBUILD
               grep -q "'mesa'" PKGBUILD
+              # Upstream master dropped the ynest binary but the AUR
+              # package() still tries to install it. Ship only yserver.
+              sed -i '/ynest/d' PKGBUILD
+              if grep -q ynest PKGBUILD; then
+                echo "ERROR: ynest still referenced in PKGBUILD"
+                exit 1
+              fi
 
           - name: oomd-git
             enabled: true
