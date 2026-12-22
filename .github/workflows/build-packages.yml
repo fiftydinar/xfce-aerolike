@@ -115,6 +115,35 @@ jobs:
               grep -q '^source "fs/bcachefs/Kconfig"$' "$SRCDIR/fs/Kconfig" || { echo "ERROR: fs/Kconfig does not source bcachefs"; exit 1; }
               grep -q 'CONFIG_BCACHEFS_FS' "$SRCDIR/fs/Makefile" || { echo "ERROR: fs/Makefile does not build bcachefs"; exit 1; }
 
+              # The kernel's pin-init expansion binds the name `slot` for the raw
+              # pointer it initializes, unhygienically. bcachefs's #[init_args]
+              # called its reserved-list-slot argument `slot`, so in an in-tree
+              # build the two collided:
+              #   expected `Slot<'_, BtreeNode>`, found `*mut BtreeNode`
+              # Upstream fixed this by renaming that argument to `list_slot`
+              # (commit 1373d5b, after v1.40.2). Apply the same rename only when
+              # the old form is still present, so later tags that already carry
+              # the fix - or moved the files around - are left alone.
+              BCHFS="$SRCDIR/fs/bcachefs"
+              SLOT_FILES=$(grep -rl 'Listed::reserved(slot)' "$BCHFS" || true)
+              if [ -z "$SLOT_FILES" ]; then
+                echo "NOTE: bcachefs no longer passes a bare slot to Listed::reserved() - no pin-init rename needed"
+              else
+                for f in $SLOT_FILES; do
+                  grep -Eq 'init_args\(.*[^_[:alnum:]]slot: Slot<' "$f" \
+                    || { echo "ERROR: $f uses Listed::reserved(slot) without an init_args slot: Slot<...> argument"; exit 1; }
+                  sed -i '/init_args(/ s/\([,(]\)[[:space:]]*slot: Slot</\1 list_slot: Slot</' "$f"
+                  sed -i 's/Listed::reserved(slot)/Listed::reserved(list_slot)/g' "$f"
+                done
+                if grep -rq 'Listed::reserved(slot)' "$BCHFS"; then
+                  echo "ERROR: pin-init slot rename left a Listed::reserved(slot) call behind"; exit 1
+                fi
+                if grep -rn 'init_args(' "$BCHFS" | grep -Eq '[^_[:alnum:]]slot: Slot<'; then
+                  echo "ERROR: pin-init slot rename left an init_args slot: Slot<...> argument behind"; exit 1
+                fi
+                echo "bcachefs: renamed init_args slot -> list_slot for the kernel's pin-init"
+              fi
+
               # bcachefs's Rust code calls kernel::workqueue::system_unbound() for its
               # in-tree build. Linux 7.3.6 renamed that function to system_dfl() - the
               # default queue is the unbound one, which is what bcachefs's own comment
@@ -126,7 +155,6 @@ jobs:
               # number, so this keeps working if the rename is reverted or bcachefs
               # adapts upstream (then the call is gone and nothing is rewritten).
               WQ="$SRCDIR/rust/kernel/workqueue.rs"
-              BCHFS="$SRCDIR/fs/bcachefs"
               if [ ! -f "$WQ" ]; then
                 # Rust support may have moved; nothing can be decided here, and the
                 # compiler says so if it matters.
@@ -502,26 +530,10 @@ jobs:
               # a build tool and has no business in the image.
               bindgen --version
 
-              # linux-api-headers 7.3 (core, 2026-10-19) renamed
-              # bvec_iter.bi_bvec_done to bi_offset. bcachefs-tools compiles
-              # its bundled kernel code against the *host* kernel version
-              # (fs/bcachefs.h includes <linux/version.h>), but ships its own
-              # pre-7.3 copy of struct bvec_iter in include/linux/bvec.h, so
-              # the 7.3+ code paths fail with "struct bvec_iter has no member
-              # named 'bi_offset'" (fs/data/read.c, fs/vfs/buffered.c,
-              # fs/util/util.c, fs/vendor/bio_iov_iter.c).
-              # Alias the two names so both code paths compile against the
-              # vendored struct; drop this once upstream syncs bvec.h.
-              SRCDIR=$(find "${BUILDDIR:-/build}/src" -maxdepth 1 -type d -name 'bcachefs-tools*' | head -1)
-              [ -n "$SRCDIR" ] || { echo "ERROR: bcachefs-tools source dir not found"; exit 1; }
-              BVEC="$SRCDIR/include/linux/bvec.h"
-              [ -f "$BVEC" ] || { echo "ERROR: $BVEC not found (upstream layout changed)"; exit 1; }
-              if grep -q 'bi_offset' "$BVEC"; then
-                echo "bvec.h already provides bi_offset, skipping compat shim"
-              else
-                printf '\n/* kernel >= 7.3 renamed this field to bi_offset */\n#define bi_offset bi_bvec_done\n' >> "$BVEC"
-                grep -q '^#define bi_offset bi_bvec_done$' "$BVEC" || { echo "ERROR: bi_offset compat shim not applied"; exit 1; }
-              fi
+              # No bvec.h compat shim: bcachefs-tools v1.40.x moved the kernel
+              # API compatibility into its Rust layer and no longer ships
+              # include/linux/bvec.h (so there is no vendored struct bvec_iter
+              # left to alias).
 
 
     container:
