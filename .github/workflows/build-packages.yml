@@ -376,6 +376,43 @@ jobs:
             repo: https://gitlab.archlinux.org/archlinux/packaging/packages/qt5-base
             prepare: |
               set -eux
+              # invent.kde.org returns HTTP 403 to GitHub-hosted runners for
+              # every request (the git smart-HTTP endpoint and archive
+              # downloads alike), so makepkg cannot clone KDE qtbase from there.
+              # Arch publishes the exact upstream checkout it built the package
+              # from as a source tarball, including the bare git mirror. Seed
+              # makepkg's VCS cache with that mirror and point the PKGBUILD at
+              # it, so the same commit is still selected and verified against
+              # the same sha256sum.
+              _pkgver=$(sed -n 's/^pkgver=//p' PKGBUILD | head -n1)
+              _pkgrel=$(sed -n 's/^pkgrel=//p' PKGBUILD | head -n1)
+              _commit=$(sed -n 's/^_commit=//p' PKGBUILD | head -n1)
+              [ -n "$_pkgver" ] && [ -n "$_pkgrel" ] && [ -n "$_commit" ] || {
+                echo "ERROR: could not parse pkgver/pkgrel/_commit from PKGBUILD"; exit 1;
+              }
+              _pkgver_url=$(printf '%s' "$_pkgver" | sed 's/+/%2B/g')
+              _src_name="qt5-base-${_pkgver_url}-${_pkgrel}.src.tar.gz"
+              _downloaded=0
+              for _mirror in \
+                https://mirror.math.princeton.edu/pub/archlinux/sources/packages \
+                https://mirrors.kernel.org/archlinux/sources/packages \
+                https://sources.archlinux.org/sources/packages; do
+                rm -f /tmp/qt5-base-src.tar.gz
+                if curl -fsSL --retry 3 --retry-delay 5 --connect-timeout 15 --speed-time 30 --speed-limit 100000 \
+                     "$_mirror/$_src_name" -o /tmp/qt5-base-src.tar.gz; then
+                  _downloaded=1
+                  break
+                fi
+              done
+              [ "$_downloaded" = 1 ] || { echo "ERROR: could not download $_src_name"; exit 1; }
+              rm -rf /tmp/kde-qtbase /build/kde-qtbase
+              tar -xzf /tmp/qt5-base-src.tar.gz -C /tmp --strip-components=1 qt5-base/kde-qtbase
+              mv /tmp/kde-qtbase /build/kde-qtbase
+              rm -f /tmp/qt5-base-src.tar.gz
+              git -C /build/kde-qtbase cat-file -e "${_commit}^{commit}"
+              git -C /build/kde-qtbase config remote.origin.url file:///build/kde-qtbase
+              sed -i 's|git+https://invent.kde.org/qt/qt/[^#]*|git+file:///build/kde-qtbase|' PKGBUILD
+              grep -q 'git+file:///build/kde-qtbase#commit=' PKGBUILD
               curl -fsSL "https://raw.githubusercontent.com/${{ github.repository }}/${{ github.sha }}/patches/qt5-base/qt5-base-dpi.patch" \
                 -o qt5-base-dpi.patch
               # A truncated or 404 body would otherwise be fed to patch. Look for
